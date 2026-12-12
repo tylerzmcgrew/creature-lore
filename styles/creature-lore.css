@@ -32,3 +32,4 @@
 .cl-chat.success i { color: #6a4bc4; }
 .cl-chat.fail { opacity: 0.85; }
 .cl-chat .cl-how { font-size: 0.85em; opacity: 0.7; margin-top: 3px; }
+.cl-chat-hidden { font-style: italic; opacity: 0.7; margin: 4px 0; }

@@ -2,7 +2,7 @@
   "id": "creature-lore",
   "title": "Creature Lore",
   "description": "Players study the creatures they fight: every feature's name is shown, and a knowledge check reveals what it does, for the whole table. Works with DC20 and D&D 5e.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "authors": [
     {
       "name": "Tyler McGrew",

@@ -221,6 +221,44 @@ function tokenInFocus() {
   return [...game.user.targets][0] ?? canvas.tokens?.controlled?.find(t => !t.actor?.isOwner || game.user.isGM) ?? game.combat?.combatant?.token?.object ?? null;
 }
 
+// ---------------------------------------------------------------- chat cards
+
+/** The creature and feature a chat card is about (a feature used or sent to chat), or null. */
+function cardFeature(message) {
+  const actor = ChatMessage.getSpeakerActor(message.speaker);
+  if (!actor) return null;
+  let item = null;
+  const dc20Id = message.flags?.dc20rpg?.itemId;
+  if (dc20Id) item = actor.items.get(dc20Id);
+  else item = message.getAssociatedItem?.() ?? null; // (D&D 5e)
+  if (!item || item.parent?.id !== actor.id) return null;
+  return { actor, item };
+}
+
+/**
+ * A player looking at the card of a creature's feature they haven't learned: the name and picture stay,
+ * the text is replaced by "not yet known". The GM, and the creature's owners, see the card as it is.
+ */
+function hideCardText(message, html) {
+  if (game.user.isGM || !game.settings.get(MOD, "hideChat")) return;
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  const found = root && cardFeature(message);
+  if (!found || !S().isCreature(found.actor) || found.actor.isOwner) return;
+  if (isKnown(found.actor, `item-${found.item.id}`)) return;
+  const note = `<p class="cl-chat-hidden"><i class="fa-solid fa-book"></i> ${esc(loc("ChatHidden"))}</p>`;
+  const parts = root.querySelectorAll(".chat_v2 .description, .chat-card .card-content, .item-card .card-content");
+  parts.forEach((el, i) => { el.innerHTML = i === 0 ? note : ""; });
+}
+
+/** A part was learned or hidden: the chat cards of that creature's features show it (or stop showing it). */
+function refreshCards(actor) {
+  const base = baseActor(actor);
+  for (const m of game.messages.contents.slice(-200)) {
+    const f = cardFeature(m);
+    if (f && baseActor(f.actor) === base) ui.chat?.updateMessage?.(m);
+  }
+}
+
 // ---------------------------------------------------------------- hooks
 
 Hooks.once("init", () => {
@@ -230,6 +268,7 @@ Hooks.once("init", () => {
   reg("retry", { name: "CREATURELORE.RetryName", hint: "CREATURELORE.RetryHint", type: String, default: "combat",
     choices: { again: "CREATURELORE.RetryAgain", combat: "CREATURELORE.RetryCombat", never: "CREATURELORE.RetryNever" } });
   reg("extraPer5", { name: "CREATURELORE.ExtraName", hint: "CREATURELORE.ExtraHint", type: Boolean, default: true });
+  reg("hideChat", { name: "CREATURELORE.HideChatName", hint: "CREATURELORE.HideChatHint", type: Boolean, default: true, onChange: () => ui.chat?.render() });
   reg("actionNote", { name: "CREATURELORE.ActionNoteName", hint: "CREATURELORE.ActionNoteHint", type: Boolean, default: true });
   game.keybindings.register(MOD, "open", { name: "CREATURELORE.KeyName", hint: "CREATURELORE.KeyHint", editable: [{ key: "KeyL" }],
     onDown: () => { const t = tokenInFocus(); if (t) LoreWindow.show(t); else ui.notifications.info(loc("TargetFirst")); return true; } });
@@ -247,7 +286,10 @@ Hooks.once("ready", () => {
 Hooks.on("updateActor", (actor, changes) => {
   if (!changes.flags?.[MOD]) return;
   for (const w of windowsFor(actor)) w.render();
+  if (!game.user.isGM) refreshCards(actor);
 });
+
+Hooks.on("renderChatMessageHTML", hideCardText);
 
 // the book by each creature on the combat tracker
 Hooks.on("renderCombatTracker", (app, html) => {
