@@ -1,0 +1,34 @@
+.creature-lore .window-content { padding: 0; display: flex; flex-direction: column; }
+.creature-lore .cl-head { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--color-border, #555); }
+.creature-lore .cl-head img { width: 54px; height: 54px; border: none; object-fit: contain; }
+.creature-lore .cl-head h2 { margin: 0; border: none; }
+.creature-lore .cl-count { font-size: 0.85em; opacity: 0.75; }
+.creature-lore .cl-gm { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--color-border, #555); }
+.creature-lore .cl-gm label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.creature-lore .cl-gm input { width: 4em; }
+.creature-lore .cl-gm button { flex: 0 0 auto; width: auto; padding: 0 8px; }
+.creature-lore .cl-body { overflow-y: auto; flex: 1; padding: 4px 10px 10px; }
+.creature-lore .cl-group h3 { margin: 10px 0 4px; font-size: 1em; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8; border-bottom: 1px solid var(--color-border, #555); }
+.creature-lore .cl-group ul { list-style: none; margin: 0; padding: 0; }
+.creature-lore .cl-entry { margin: 3px 0; border-radius: 5px; background: rgba(127,127,127,0.08); }
+.creature-lore .cl-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; min-height: 36px; }
+.creature-lore .cl-row[data-action] { cursor: pointer; }
+.creature-lore .cl-pic { position: relative; width: 30px; height: 30px; flex: 0 0 30px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.creature-lore .cl-pic img { width: 30px; height: 30px; border: none; border-radius: 4px; }
+.creature-lore .cl-entry.secret .cl-pic img, .creature-lore .cl-entry.secret .cl-pic i { filter: grayscale(1) brightness(0.6); }
+.creature-lore .cl-q { position: absolute; right: -4px; bottom: -4px; background: #6a4bc4; color: #fff; border-radius: 50%; width: 15px; height: 15px; font-size: 11px; line-height: 15px; text-align: center; font-weight: bold; }
+.creature-lore .cl-name { flex: 1; font-weight: bold; }
+.creature-lore .cl-name small { display: block; font-weight: normal; opacity: 0.6; font-size: 0.8em; }
+.creature-lore .cl-study { flex: 0 0 auto; width: auto; padding: 0 8px; line-height: 24px; height: 26px; }
+.creature-lore .cl-eye, .creature-lore .cl-failed { padding: 0 6px; font-size: 1.1em; }
+.creature-lore .cl-entry.secret .cl-eye { opacity: 0.5; }
+.creature-lore .cl-failed { opacity: 0.6; color: #c44; }
+.creature-lore .cl-text { padding: 2px 10px 8px 44px; }
+.creature-lore .cl-text p:first-child { margin-top: 0; }
+.creature-lore .cl-unknown { padding: 0 10px 6px 44px; font-style: italic; opacity: 0.55; font-size: 0.9em; }
+.creature-lore .cl-list { margin: 0; padding-left: 1.1em; }
+.creature-lore-dialog .hint { opacity: 0.75; font-size: 0.9em; margin: 4px 0; }
+.cl-chat i { margin-right: 4px; }
+.cl-chat.success i { color: #6a4bc4; }
+.cl-chat.fail { opacity: 0.85; }
+.cl-chat .cl-how { font-size: 0.85em; opacity: 0.7; margin-top: 3px; }

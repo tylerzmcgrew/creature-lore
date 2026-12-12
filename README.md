@@ -1,0 +1,59 @@
+# Creature Lore
+
+**Version 0.1.0** · Foundry VTT V14 · DC20 and D&D 5e
+
+Players learn about the creatures they fight one piece at a time. Every part of a creature's stat block is listed by name (its attacks, abilities, defenses, health, speed...), but what each part says stays hidden until a player makes a knowledge check to learn it. Once learned, it is known to the whole table and nobody has to roll for it again.
+
+## Installation
+
+In Foundry, go to **Add-on Modules → Install Module** and paste this into **Manifest URL**:
+
+```
+https://github.com/tylerzmcgrew/creature-lore/releases/latest/download/module.json
+```
+
+Or download `creature-lore.zip` from the [latest release](https://github.com/tylerzmcgrew/creature-lore/releases/latest) and unzip it into a folder named `creature-lore` inside your Foundry `Data/modules/` folder (the folder name must match, or Foundry will not update it).
+
+Enable **Creature Lore** in your world.
+
+## What it does
+
+- **Open a creature's lore** with the book button next to it on the combat tracker, or press **L** with a creature targeted (the GM also has a book on the token HUD).
+- **Names are always shown.** Players see the name of every attack and ability, and every statistic (Defenses, Health, Movement, Resistances...), with a question mark until it is known.
+- **Study one part.** A player clicks **Study** on a hidden part, picks the check (Arcana, History, Nature, Occultism or Religion in DC20; Arcana, History, Nature or Religion in 5e, with the usual one for the creature's type already chosen) and rolls with the game system's own roll window.
+- **A success reveals it for everyone**, with a chat card saying who learned what. It stays known for every token of that creature, in every later fight.
+- **DC20's Analyze Creature:** each 5 the check beats the DC by also reveals one more hidden part, statistics first (a setting).
+- **After a failure** a character can't try that part again until the next combat (or never, or at once: a setting). The GM can clear failed attempts.
+- **The GM sees everything** in the same window: an eye on each part shows or hides it, there are Reveal all / Hide all buttons, and the creature's DC can be set by hand.
+
+The DC is 10 in DC20 (as in Analyze Creature) and 10 + CR in D&D 5e, unless you change the formula or set a creature's DC yourself. Players don't see the DC unless you allow it.
+
+## Settings
+
+| Setting | Description | Default |
+| --- | --- | --- |
+| DC formula | How hard a creature is to study, using its data (for example `10 + @details.cr`). Empty uses the system default. | Empty |
+| Players see the DC | Show the DC in the study window and on the chat card. | Off |
+| After a failed check | May try again at once, next combat, or never. | Next combat |
+| Each 5 over the DC teaches more (DC20) | As in Analyze Creature. | On |
+| Remind players of the action cost | A line in the study window saying what studying costs in combat. | On |
+
+## Translations
+
+All the module's text is in [`lang/en.json`](lang/en.json). To translate it, copy that file (for example to `lang/de.json`), translate the text on the right of each line (keep the words in `{braces}` as they are), and open a pull request or an issue with the file.
+
+## Support
+
+Open an issue at <https://github.com/tylerzmcgrew/creature-lore/issues> with your Foundry version, game system and version, active modules and any console (F12) errors.
+
+## Changelog
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
+## AI assistance
+
+This module was written with AI assistance (Claude, by Anthropic). The author describes what it should do, tests it in Foundry and maintains it.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
