@@ -99,6 +99,10 @@
     "KeyHint": "Open the lore window for the token you target (or have selected).",
     "ChatHidden": "Not yet known. Study this creature to learn what this does.",
     "HideChatName": "Hide unlearned features in chat",
-    "HideChatHint": "When a creature uses a feature (or it is sent to chat), players see only its name and picture until they have learned it."
+    "HideChatHint": "When a creature uses a feature (or it is sent to chat), players see only its name and picture until they have learned it.",
+    "ChatRevealed": "The GM reveals what the party knows about {creature}: {parts}.",
+    "ChatTextName": "Show what was learned in chat",
+    "ChatTextHint": "The chat card for a successful study (or a part the GM reveals) also shows what that part does.",
+    "Speaker": "Creature Lore"
   }
 }

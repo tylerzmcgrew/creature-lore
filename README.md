@@ -1,6 +1,6 @@
 # Creature Lore
 
-**Version 0.2.0** · Foundry VTT V14 · DC20 and D&D 5e
+**Version 0.3.0** · Foundry VTT V14 · DC20 and D&D 5e
 
 Players learn about the creatures they fight one piece at a time. Every part of a creature's stat block is listed by name (its attacks, abilities, defenses, health, speed...), but what each part says stays hidden until a player makes a knowledge check to learn it. Once learned, it is known to the whole table and nobody has to roll for it again.
 
@@ -21,7 +21,7 @@ Enable **Creature Lore** in your world.
 - **Open a creature's lore** with the book button next to it on the combat tracker, or press **L** with a creature targeted (the GM also has a book on the token HUD).
 - **Names are always shown.** Players see the name of every attack and ability, and every statistic (Defenses, Health, Movement, Resistances...), with a question mark until it is known.
 - **Study one part.** A player clicks **Study** on a hidden part, picks the check (Arcana, History, Nature, Occultism or Religion in DC20; Arcana, History, Nature or Religion in 5e, with the usual one for the creature's type already chosen) and rolls with the game system's own roll window.
-- **A success reveals it for everyone**, with a chat card saying who learned what. It stays known for every token of that creature, in every later fight.
+- **A success reveals it for everyone**, with a chat card saying who learned what and showing what it does. It stays known for every token of that creature, in every later fight.
 - **Chat cards keep the secret.** When a creature uses a feature (or the GM sends it to chat), players see its name and picture, but not its text, until they have learned it. Once learned, the text appears, on old cards too.
 - **DC20's Analyze Creature:** each 5 the check beats the DC by also reveals one more hidden part, statistics first (a setting).
 - **After a failure** a character can't try that part again until the next combat (or never, or at once: a setting). The GM can clear failed attempts.
@@ -37,6 +37,7 @@ The DC is 10 in DC20 (as in Analyze Creature) and 10 + CR in D&D 5e, unless you 
 | Players see the DC | Show the DC in the study window and on the chat card. | Off |
 | After a failed check | May try again at once, next combat, or never. | Next combat |
 | Each 5 over the DC teaches more (DC20) | As in Analyze Creature. | On |
+| Show what was learned in chat | The chat card for a successful study, or a part the GM reveals, shows what that part does. | On |
 | Hide unlearned features in chat | Players see only the name and picture of a feature's chat card until they learn it. | On |
 | Remind players of the action cost | A line in the study window saying what studying costs in combat. | On |
 

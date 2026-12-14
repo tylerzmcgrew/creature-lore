@@ -76,6 +76,27 @@ async function requestChange(actor, change) {
   game.socket.emit(SOCKET, { type: "change", uuid, change, user: game.user.id });
 }
 
+// ---------------------------------------------------------------- telling the table what was learned
+
+/** What the learned parts say, for the chat card: each one under its name, open (several: folded, click to open). */
+async function learnedHtml(entries) {
+  if (!game.settings.get(MOD, "chatText") || !entries.length) return "";
+  const one = entries.length === 1, out = [];
+  for (const e of entries) {
+    const pic = e.img ? `<img src="${esc(e.img)}" alt="">` : `<i class="${esc(e.icon ?? "fa-solid fa-circle-question")}"></i>`;
+    out.push(`<details class="cl-learned"${one ? " open" : ""}><summary>${pic}<b>${esc(e.name)}</b></summary><div class="cl-learned-text">${await e.html()}</div></details>`);
+  }
+  return out.join("");
+}
+/** The GM shows parts of a creature to the players: a chat card says so, with what they do. */
+async function announceReveal(token, keys) {
+  const actor = token.actor, entries = S().entries(actor).filter(e => keys.includes(e.key));
+  if (!entries.length) return;
+  const names = entries.map(e => `<b>${esc(e.name)}</b>`).join(", ");
+  await ChatMessage.create({ speaker: { alias: loc("Speaker") },
+    content: `<div class="cl-chat success"><i class="fa-solid fa-book-open"></i> ${loc("ChatRevealed", { creature: esc(token.name), parts: names })}${await learnedHtml(entries)}</div>` });
+}
+
 // ---------------------------------------------------------------- studying a creature
 
 /** The characters this user can study with: their own character first, then any other they own that is on the scene. */
@@ -125,8 +146,9 @@ async function study(token, key) {
   const skill = skills[pick.skill] ?? pick.skill;
   const how = showDC ? loc("CheckVs", { skill, total: result.total, dc }) : loc("CheckOnly", { skill, total: result.total });
   const learned = [entry, ...extra].map(e => `<b>${esc(e.name)}</b>`).join(", ");
+  const texts = success ? await learnedHtml([entry, ...extra]) : "";
   const msg = success ? loc("ChatSuccess", { name: esc(character.name), creature: esc(token.name), parts: learned }) : loc("ChatFail", { name: esc(character.name), creature: esc(token.name), part: `<b>${esc(entry.name)}</b>` });
-  await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: character }), content: `<div class="cl-chat ${success ? "success" : "fail"}"><i class="fa-solid ${success ? "fa-book-open" : "fa-book"}"></i> ${msg}<div class="cl-how">${esc(how)}</div></div>` });
+  await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: character }), content: `<div class="cl-chat ${success ? "success" : "fail"}"><i class="fa-solid ${success ? "fa-book-open" : "fa-book"}"></i> ${msg}<div class="cl-how">${esc(how)}</div>${texts}</div>` });
 }
 
 // ---------------------------------------------------------------- the lore window
@@ -203,9 +225,17 @@ class LoreWindow extends foundry.applications.api.ApplicationV2 {
   }
 
   static #study(event, target) { study(this.token, target.dataset.key); }
-  static #toggle(event, target) { const k = target.dataset.key; requestChange(this.creature, isKnown(this.creature, k) ? { hide: [k] } : { reveal: [k] }); }
+  static async #toggle(event, target) {
+    const k = target.dataset.key, hide = isKnown(this.creature, k);
+    await requestChange(this.creature, hide ? { hide: [k] } : { reveal: [k] });
+    if (!hide) announceReveal(this.token, [k]);
+  }
   static #open(event, target) { if (event.target.closest("button, a")) return; const k = target.dataset.key; if (this.#expanded.has(k)) this.#expanded.delete(k); else this.#expanded.add(k); this.render(); }
-  static #revealAll() { requestChange(this.creature, { all: "reveal" }); }
+  static async #revealAll() {
+    const hidden = S().entries(this.creature).filter(e => !isKnown(this.creature, e.key)).map(e => e.key);
+    await requestChange(this.creature, { all: "reveal" });
+    if (hidden.length) announceReveal(this.token, hidden);
+  }
   static #hideAll() { requestChange(this.creature, { all: "hide" }); }
   static #clearFailed() { requestChange(this.creature, { clearFailed: true }); ui.notifications.info(loc("FailedCleared")); }
 }
@@ -246,8 +276,12 @@ function hideCardText(message, html) {
   if (!found || !S().isCreature(found.actor) || found.actor.isOwner) return;
   if (isKnown(found.actor, `item-${found.item.id}`)) return;
   const note = `<p class="cl-chat-hidden"><i class="fa-solid fa-book"></i> ${esc(loc("ChatHidden"))}</p>`;
-  const parts = root.querySelectorAll(".chat_v2 .description, .chat-card .card-content, .item-card .card-content");
-  parts.forEach((el, i) => { el.innerHTML = i === 0 ? note : ""; });
+  // DC20: .description; D&D 5e 5.x and later: .card-description (folded under the header); older 5e cards: .card-content.
+  const parts = root.querySelectorAll(".chat_v2 .description, .chat-card .card-description, .chat-card .card-content, .item-card .card-content");
+  parts.forEach((el, i) => {
+    el.classList.remove("collapsible", "collapsed"); // (so the note shows without opening the card)
+    el.innerHTML = i === 0 ? note : "";
+  });
 }
 
 /** A part was learned or hidden: the chat cards of that creature's features show it (or stop showing it). */
@@ -269,6 +303,7 @@ Hooks.once("init", () => {
     choices: { again: "CREATURELORE.RetryAgain", combat: "CREATURELORE.RetryCombat", never: "CREATURELORE.RetryNever" } });
   reg("extraPer5", { name: "CREATURELORE.ExtraName", hint: "CREATURELORE.ExtraHint", type: Boolean, default: true });
   reg("hideChat", { name: "CREATURELORE.HideChatName", hint: "CREATURELORE.HideChatHint", type: Boolean, default: true, onChange: () => ui.chat?.render() });
+  reg("chatText", { name: "CREATURELORE.ChatTextName", hint: "CREATURELORE.ChatTextHint", type: Boolean, default: true });
   reg("actionNote", { name: "CREATURELORE.ActionNoteName", hint: "CREATURELORE.ActionNoteHint", type: Boolean, default: true });
   game.keybindings.register(MOD, "open", { name: "CREATURELORE.KeyName", hint: "CREATURELORE.KeyHint", editable: [{ key: "KeyL" }],
     onDown: () => { const t = tokenInFocus(); if (t) LoreWindow.show(t); else ui.notifications.info(loc("TargetFirst")); return true; } });
@@ -290,6 +325,8 @@ Hooks.on("updateActor", (actor, changes) => {
 });
 
 Hooks.on("renderChatMessageHTML", hideCardText);
+// D&D 5e 5.x and later draws a feature's card after the hook above: hide its text once it is drawn.
+Hooks.on("dnd5e.renderChatMessage", hideCardText);
 
 // the book by each creature on the combat tracker
 Hooks.on("renderCombatTracker", (app, html) => {
