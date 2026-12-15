@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Each kind of part is learned with its own check: in D&D 5e, Hit Points with Medicine, actions with History, spells with Arcana, the rest with the knowledge that suits the creature's type (DC20 has the same idea). A check can also be the character's highest knowledge check. The GM sets them in the settings (**Set the checks**) and per part in the lore window. Players see each hidden part's check. Setting: **Players may pick another check** (off).
+- Double-clicking a creature's token opens its lore for a player who can't open its sheet. A creature's sheet has a lore button in its header, and with Darshyne's Automation Suite the token's right-click menu has **Creature lore**.
+- With Sephral's Token Tooltips: a creature's armor class, speed, senses and hit points show in its tooltip only once learned (until then hit points are described, like "Bloodied"). Setting: **Token tooltips follow the lore** (on).
+
 ## 0.3.0
 
 - Fixed: in D&D 5e (5.x and later), players could read the full text of features they had not learned on the cards posted when a creature uses a feature. The text is now hidden until learned, then shown.

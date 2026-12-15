@@ -103,6 +103,25 @@
     "ChatRevealed": "The GM reveals what the party knows about {creature}: {parts}.",
     "ChatTextName": "Show what was learned in chat",
     "ChatTextHint": "The chat card for a successful study (or a part the GM reveals) also shows what that part does.",
-    "Speaker": "Creature Lore"
+    "Speaker": "Creature Lore",
+    "CheckByType": "{skill} (by creature type)",
+    "CheckTypeOption": "By creature type",
+    "CheckBest": "Highest knowledge check",
+    "CheckKnowledge": "Knowledge",
+    "CheckOther": "Other checks",
+    "CheckTip": "The check that learns this part",
+    "CheckDefault": "Default: {check}",
+    "ChecksTitle": "Checks for each part",
+    "ChecksButton": "Set the checks",
+    "ChecksHint": "Which check learns each kind of part: hit points, attacks, spells... (The GM can still change it for one part in a creature's lore window.)",
+    "ChecksIntro": "The check a player makes to learn each kind of part. \"By creature type\" uses the knowledge that suits the creature (Nature for a beast, Religion for undead...). \"Highest knowledge check\" lets the character roll their best knowledge skill.",
+    "ChecksReset": "Defaults",
+    "Save": "Save",
+    "PlayerChoiceName": "Players may pick another check",
+    "PlayerChoiceHint": "Off: a player makes the check the part asks for. On: the part's check is suggested, but the player may pick any other.",
+    "TooltipsName": "Token tooltips follow the lore",
+    "TooltipsHint": "With Sephral's Token Tooltips: when a player hovers a creature, its hit points, armor class, speed and senses show only once the party has learned them (until then, hit points are only described, like \"Bloodied\").",
+    "TooltipHealth": "Health",
+    "TooltipsSetUp": "Creature Lore: the token tooltips now show hit points, armor class and speed to players once they have learned them."
   }
 }

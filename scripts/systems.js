@@ -4,6 +4,10 @@
  * entries(actor) lists the parts of a creature's stat block a player can learn, each one
  *   { key, group, name, img?, icon?, html: () => Promise<string> }
  * The name is always shown; html() is what it says, shown once it is learned.
+ *
+ * The check that learns a part: kinds() names the kinds of part (each statistic, each group of features), checks
+ * says which check learns each kind by default ("type": the knowledge the creature's type calls for, "best": the
+ * character's highest knowledge check, or any check of skills()). The GM changes these in the settings and per part.
  */
 const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
 const loc = key => game.i18n.localize(`CREATURELORE.${key}`);
@@ -16,16 +20,27 @@ const signed = n => (Number(n) >= 0 ? `+${Number(n)}` : `${Number(n)}`);
 
 // ---------------------------------------------------------------- DC20
 
+const DC20_SKILLS = ["awa", "acr", "ani", "ath", "inf", "inm", "ins", "inv", "med", "ste", "sur", "tri"];
 const DC20_TYPE_SKILL = { aberration: "occ", beast: "nat", celestial: "rel", construct: "arc", dragon: "his", elemental: "arc", fey: "occ", fiend: "occ", giant: "his", humanoid: "his", monstrosity: "nat", ooze: "nat", plant: "nat", undead: "occ" };
 
 const dc20 = {
   id: "dc20rpg",
   dcFormula: "10",
   extraPer5: true, // Analyze Creature: each 5 over the DC teaches one more statistic
+  /** The checks a part can ask for: the knowledge trades, then the skills (Medicine, Awareness...). */
   skills(actor) {
-    const keys = ["arc", "his", "nat", "occ", "rel"];
-    return Object.fromEntries(keys.map(k => [k, actor?.system?.trades?.[k]?.label ?? game.i18n.localize(`dc20rpg.trades.${k}`)]));
+    const label = (k, kind) => { const l = actor?.system?.[kind]?.[k]?.label; return l ? game.i18n.localize(l) : game.i18n.localize(`dc20rpg.${kind}.${k}`); };
+    return Object.fromEntries([...this.knowledge.map(k => [k, label(k, "trades")]), ...DC20_SKILLS.map(k => [k, label(k, "skills")])]);
   },
+  knowledge: ["arc", "his", "nat", "occ", "rel"],
+  modifier(actor, key) {
+    const n = actor?.getRollData?.()?.allSkills?.[key] ?? actor?.system?.skills?.[key]?.modifier ?? actor?.system?.trades?.[key]?.modifier;
+    return Number(n) || 0;
+  },
+  kinds: () => ({ "stat-def": loc("D.Defenses"), "stat-hp": loc("D.Health"), "stat-attr": loc("D.Attributes"), "stat-move": loc("D.Movement"),
+    "stat-res": loc("D.Resistances"), "stat-vul": loc("D.Vulnerabilities"), "stat-senses": loc("D.Senses"),
+    attacks: loc("G.Attacks"), abilities: loc("G.Abilities"), spells: loc("G.Spells") }),
+  checks: { "stat-hp": "med", attacks: "his", spells: "arc" },
   creatureType: actor => actor?.system?.details?.creatureType ?? "",
   defaultSkill(creature) { return DC20_TYPE_SKILL[String(this.creatureType(creature)).toLowerCase()] ?? "arc"; },
   async roll(actor, skill) {
@@ -86,9 +101,19 @@ const dnd5e = {
   id: "dnd5e",
   dcFormula: "10 + @details.cr",
   extraPer5: false,
+  /** The checks a part can ask for: the knowledge skills first, then every other skill. */
   skills() {
-    return Object.fromEntries(["arc", "his", "nat", "rel"].map(k => [k, CONFIG.DND5E?.skills?.[k]?.label ?? k]));
+    const all = CONFIG.DND5E?.skills ?? {}, label = k => game.i18n.localize(all[k]?.label ?? k);
+    const rest = Object.keys(all).filter(k => !this.knowledge.includes(k)).sort((a, b) => label(a).localeCompare(label(b)));
+    return Object.fromEntries([...this.knowledge, ...rest].map(k => [k, label(k)]));
   },
+  knowledge: ["arc", "his", "inv", "nat", "rel"], // (the 2024 rules' Study action)
+  modifier: (actor, key) => Number(actor?.system?.skills?.[key]?.total ?? actor?.system?.skills?.[key]?.mod) || 0,
+  kinds: () => ({ "stat-ac": loc("E.AC"), "stat-hp": loc("E.HP"), "stat-speed": loc("E.Speed"), "stat-abil": loc("E.Abilities"),
+    "stat-def": loc("E.Defenses"), "stat-senses": loc("E.Senses"), "stat-lang": loc("E.Languages"),
+    traits: loc("G.Traits"), actions: loc("G.Actions"), bonus: loc("G.Bonus"), reactions: loc("G.Reactions"),
+    legendary: loc("G.Legendary"), "stat-spells": loc("E.Spells") }),
+  checks: { "stat-hp": "med", actions: "his", bonus: "his", reactions: "his", "stat-spells": "arc" },
   creatureType: actor => actor?.system?.details?.type?.value ?? "",
   defaultSkill(creature) { return DND_TYPE_SKILL[String(this.creatureType(creature)).toLowerCase()] ?? "arc"; },
   async roll(actor, skill) {
@@ -141,12 +166,16 @@ const dnd5e = {
 
 const generic = {
   id: "generic", dcFormula: "10", extraPer5: false,
-  skills: () => ({ flat: loc("Flat") }),
+  skills: () => ({ flat: loc("Flat") }), knowledge: ["flat"], modifier: () => 0,
+  kinds: () => ({ features: loc("G.Abilities") }), checks: {},
   creatureType: () => "", defaultSkill: () => "flat",
   async roll(actor) { const r = await new Roll("1d20").evaluate(); await r.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: loc("Flat") }); return { total: r.total }; },
   isCharacter: actor => actor?.hasPlayerOwner, isCreature: actor => !actor?.hasPlayerOwner,
   entries: actor => actor.items.map(it => ({ key: `item-${it.id}`, group: "features", name: it.name, img: it.img, html: () => text(it.system?.description?.value ?? it.system?.description, it) })),
   groups: () => ({ features: loc("G.Abilities") })
 };
+
+/** The kind of a part: a statistic is its own kind, a feature is of its group's kind. */
+export const kindOf = entry => (entry.key.startsWith("stat-") ? entry.key : entry.group);
 
 export const SYSTEM = () => ({ dc20rpg: dc20, dnd5e }[game.system.id] ?? generic);

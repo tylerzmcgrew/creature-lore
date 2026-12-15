@@ -8,9 +8,13 @@
  *   Creature, each 5 the check beats the DC by also reveals one more statistic.)
  * - What is known belongs to the creature (its actor in the sidebar), so every goblin shares what the party learned about goblins.
  * - The GM sees everything, can show or hide any part, set a creature's DC, and clear failed attempts.
- * Players open the window from the combat tracker (the book by an enemy's name) or with a key (L) for the token they target.
+ * - Each part is learned with its own check (D&D 5e: Medicine for hit points, History for attacks, Arcana for spells...),
+ *   set per kind of part in the settings and per part by the GM; a check can also be the character's highest knowledge check.
+ * Players open the window from the combat tracker (the book by an enemy's name), by double-clicking a creature's token,
+ * from Darshyne's token menu, or with a key (L) for the token they target.
  */
-import { SYSTEM } from "./systems.js";
+import { SYSTEM, kindOf } from "./systems.js";
+import { setupTooltips } from "./tooltips.js";
 
 const MOD = "creature-lore";
 const SOCKET = `module.${MOD}`;
@@ -46,9 +50,42 @@ function triedAndFailed(creature, key, character) {
   return rule === "never" || when === (game.combat?.id ?? "none");
 }
 
+// ---------------------------------------------------------------- which check learns a part
+
+/** The check set for a part: the GM's own for this part, else the world's for its kind, else the system's. */
+function checkOf(creature, entry) {
+  const sys = S(), kind = kindOf(entry);
+  return lore(creature).checks?.[entry.key] || game.settings.get(MOD, "checks")?.[kind] || sys.checks?.[kind] || "type";
+}
+/** The skill a check comes to for this creature and character ("type" and "best" worked out). */
+function skillFor(check, creature, character) {
+  const sys = S();
+  if ( check === "type" ) return sys.defaultSkill(creature);
+  if ( check === "best" ) {
+    const keys = sys.knowledge.filter(k => k in sys.skills(character));
+    return keys.reduce((best, k) => (sys.modifier(character, k) > sys.modifier(character, best) ? k : best), keys[0]);
+  }
+  return check;
+}
+/** What a check is called: "Medicine", "Nature (creature type)", "Highest knowledge check". */
+function checkLabel(check, creature) {
+  const sys = S(), skills = sys.skills();
+  if ( check === "type" ) return loc("CheckByType", { skill: skills[sys.defaultSkill(creature)] ?? sys.defaultSkill(creature) });
+  if ( check === "best" ) return loc("CheckBest");
+  return skills[check] ?? check;
+}
+/** The choices of a check, for a select: by type, highest, then every check of the system. */
+function checkOptions(selected, { blank } = {}) {
+  const opt = (v, l) => `<option value="${esc(v)}" ${v === selected ? "selected" : ""}>${esc(l)}</option>`;
+  const sys = S(), skills = sys.skills(), know = sys.knowledge.filter(k => k in skills);
+  return [blank ? opt("", blank) : "", opt("type", loc("CheckTypeOption")), opt("best", loc("CheckBest")),
+    `<optgroup label="${esc(loc("CheckKnowledge"))}">${know.map(k => opt(k, skills[k])).join("")}</optgroup>`,
+    `<optgroup label="${esc(loc("CheckOther"))}">${Object.keys(skills).filter(k => !know.includes(k)).map(k => opt(k, skills[k])).join("")}</optgroup>`].join("");
+}
+
 /**
  * Change what is known about a creature (the GM's client does it; players ask through the socket).
- * change: { reveal: [keys], hide: [keys], failed: { key, characterId }, dc, clearFailed, all: "reveal"|"hide" }
+ * change: { reveal: [keys], hide: [keys], failed: { key, characterId }, dc, clearFailed, all: "reveal"|"hide", check: { key, value } }
  */
 async function applyChange(actorUuid, change, byUser) {
   const actor = baseActor(await fromUuid(actorUuid));
@@ -65,6 +102,7 @@ async function applyChange(actorUuid, change, byUser) {
   if (change.failed) { (data.failed[change.failed.key] ??= {})[change.failed.characterId] = game.combat?.id ?? "none"; }
   if (change.clearFailed) for (const byChar of Object.values(data.failed)) for (const c of Object.keys(byChar ?? {})) byChar[c] = null;
   if ("dc" in change) data.dc = Number(change.dc) > 0 ? Number(change.dc) : null;
+  if (change.check?.key) (data.checks ??= {})[change.check.key] = change.check.value || null;
   await actor.setFlag(MOD, "lore", data);
 }
 
@@ -115,11 +153,16 @@ async function study(token, key) {
   if (!entry || isKnown(creature, key)) return;
   const chars = myCharacters();
   if (!chars.length) return ui.notifications.warn(loc("NoCharacter"));
-  const skills = sys.skills(chars[0]), def = sys.defaultSkill(creature), dc = creatureDC(creature), showDC = game.settings.get(MOD, "showDC");
+  const skills = sys.skills(chars[0]), check = checkOf(creature, entry), dc = creatureDC(creature), showDC = game.settings.get(MOD, "showDC");
+  const choose = game.settings.get(MOD, "playerChoice");
+  // the check the part asks for; with the setting on, the player may pick another
+  const checkField = choose
+    ? `<select name="skill">${checkOptions(check)}</select>`
+    : `<input type="hidden" name="skill" value="${esc(check)}"><span class="cl-fixed-check">${esc(checkLabel(check, creature))}</span>`;
   const content = `
     <p>${esc(loc("StudyIntro", { part: entry.name, creature: token.name }))}</p>
     ${chars.length > 1 ? `<div class="form-group"><label>${esc(loc("Character"))}</label><select name="char">${chars.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>` : ""}
-    <div class="form-group"><label>${esc(loc("Check"))}</label><select name="skill">${Object.entries(skills).map(([k, v]) => `<option value="${k}" ${k === def ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
+    <div class="form-group"><label>${esc(loc("Check"))}</label>${checkField}</div>
     ${showDC || game.user.isGM ? `<p class="hint">${esc(loc("DCIs", { dc }))}</p>` : ""}
     ${game.settings.get(MOD, "actionNote") ? `<p class="hint">${esc(loc(sys.id === "dc20rpg" ? "ActionNoteDC20" : "ActionNote"))}</p>` : ""}`;
   const pick = await foundry.applications.api.DialogV2.wait({
@@ -130,7 +173,8 @@ async function study(token, key) {
   if (!pick) return;
   const character = chars.find(c => c.id === pick.char) ?? chars[0];
   if (triedAndFailed(creature, key, character)) return ui.notifications.warn(loc("AlreadyTried", { name: character.name, part: entry.name }));
-  const result = await sys.roll(character, pick.skill);
+  const skillKey = skillFor(pick.skill, creature, character);
+  const result = await sys.roll(character, skillKey);
   if (!result) return;
   const success = result.total >= dc;
   // DC20's Analyze Creature: each 5 over the DC teaches one more statistic (the hidden ones first, at random)
@@ -143,7 +187,7 @@ async function study(token, key) {
   }
   await requestChange(creature, success ? { reveal: [key, ...extra.map(e => e.key)] } : { failed: { key, characterId: character.id } });
   // the chat card everyone sees (the DC only if the GM lets the players see it)
-  const skill = skills[pick.skill] ?? pick.skill;
+  const skill = sys.skills(character)[skillKey] ?? skills[skillKey] ?? skillKey;
   const how = showDC ? loc("CheckVs", { skill, total: result.total, dc }) : loc("CheckOnly", { skill, total: result.total });
   const learned = [entry, ...extra].map(e => `<b>${esc(e.name)}</b>`).join(", ");
   const texts = success ? await learnedHtml([entry, ...extra]) : "";
@@ -208,7 +252,8 @@ class LoreWindow extends foundry.applications.api.ApplicationV2 {
         items.push(`<li class="cl-entry ${isKnownNow ? "known" : "secret"}${opened ? " opened" : ""}" data-key="${esc(e.key)}">
           <div class="cl-row" ${seen ? `data-action="open" data-key="${esc(e.key)}"` : ""}>
             <span class="cl-pic">${pic}${isKnownNow ? "" : `<span class="cl-q">?</span>`}</span>
-            <span class="cl-name">${esc(e.name)}${by && gm ? `<small>${esc(loc("LearnedBy", { name: by }))}</small>` : ""}</span>
+            <span class="cl-name">${esc(e.name)}${by && gm ? `<small>${esc(loc("LearnedBy", { name: by }))}</small>` : ""}${!gm && !isKnownNow ? `<small><i class="fa-solid fa-dice-d20"></i> ${esc(checkLabel(checkOf(actor, e), actor))}</small>` : ""}</span>
+            ${gm ? `<select class="cl-check" data-key="${esc(e.key)}" data-tooltip="${esc(loc("CheckTip"))}">${checkOptions(lore(actor).checks?.[e.key] ?? "", { blank: loc("CheckDefault", { check: checkLabel(game.settings.get(MOD, "checks")?.[kindOf(e)] || sys.checks?.[kindOf(e)] || "type", actor) }) })}</select>` : ""}
             ${right}
           </div>
           ${opened ? `<div class="cl-text">${await e.html()}</div>` : !seen ? `<div class="cl-unknown">${esc(loc("Unknown"))}</div>` : ""}
@@ -222,6 +267,10 @@ class LoreWindow extends foundry.applications.api.ApplicationV2 {
   _replaceHTML(result, content) {
     content.innerHTML = result;
     content.querySelector('.cl-gm input[name="dc"]')?.addEventListener("change", ev => requestChange(this.creature, { dc: ev.target.value }));
+    for (const sel of content.querySelectorAll("select.cl-check")) {
+      sel.addEventListener("click", ev => ev.stopPropagation());
+      sel.addEventListener("change", ev => requestChange(this.creature, { check: { key: sel.dataset.key, value: ev.target.value } }));
+    }
   }
 
   static #study(event, target) { study(this.token, target.dataset.key); }
@@ -230,7 +279,7 @@ class LoreWindow extends foundry.applications.api.ApplicationV2 {
     await requestChange(this.creature, hide ? { hide: [k] } : { reveal: [k] });
     if (!hide) announceReveal(this.token, [k]);
   }
-  static #open(event, target) { if (event.target.closest("button, a")) return; const k = target.dataset.key; if (this.#expanded.has(k)) this.#expanded.delete(k); else this.#expanded.add(k); this.render(); }
+  static #open(event, target) { if (event.target.closest("button, a, select")) return; const k = target.dataset.key; if (this.#expanded.has(k)) this.#expanded.delete(k); else this.#expanded.add(k); this.render(); }
   static async #revealAll() {
     const hidden = S().entries(this.creature).filter(e => !isKnown(this.creature, e.key)).map(e => e.key);
     await requestChange(this.creature, { all: "reveal" });
@@ -238,6 +287,31 @@ class LoreWindow extends foundry.applications.api.ApplicationV2 {
   }
   static #hideAll() { requestChange(this.creature, { all: "hide" }); }
   static #clearFailed() { requestChange(this.creature, { clearFailed: true }); ui.notifications.info(loc("FailedCleared")); }
+}
+
+/** The GM's window for the check each kind of part asks for (Configure Settings → Creature Lore). */
+class ChecksConfig extends foundry.applications.api.ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    id: "creature-lore-checks", tag: "form", classes: ["creature-lore-checks"], position: { width: 440 },
+    window: { title: "CREATURELORE.ChecksTitle", icon: "fa-solid fa-dice-d20" },
+    form: { closeOnSubmit: true, handler: ChecksConfig.#save },
+    actions: { reset: ChecksConfig.#reset }
+  };
+  async _renderHTML() {
+    const sys = S(), own = game.settings.get(MOD, "checks") ?? {};
+    const rows = Object.entries(sys.kinds()).map(([kind, label]) =>
+      `<div class="form-group"><label>${esc(label)}</label><select name="${esc(kind)}">${checkOptions(own[kind] || sys.checks?.[kind] || "type")}</select></div>`).join("");
+    return `<p class="hint">${esc(loc("ChecksIntro"))}</p>${rows}
+      <footer class="form-footer"><button type="button" data-action="reset"><i class="fa-solid fa-rotate-left"></i> ${esc(loc("ChecksReset"))}</button>
+      <button type="submit"><i class="fa-solid fa-floppy-disk"></i> ${esc(loc("Save"))}</button></footer>`;
+  }
+  _replaceHTML(result, content) { content.innerHTML = result; }
+  static async #save(event, form, formData) {
+    const sys = S(), out = {};
+    for (const [k, v] of Object.entries(formData.object)) if (v && v !== (sys.checks?.[k] || "type")) out[k] = v;
+    await game.settings.set(MOD, "checks", out);
+  }
+  static async #reset() { await game.settings.set(MOD, "checks", {}); this.render(); }
 }
 
 /** Every open lore window showing this creature. */
@@ -304,9 +378,72 @@ Hooks.once("init", () => {
   reg("extraPer5", { name: "CREATURELORE.ExtraName", hint: "CREATURELORE.ExtraHint", type: Boolean, default: true });
   reg("hideChat", { name: "CREATURELORE.HideChatName", hint: "CREATURELORE.HideChatHint", type: Boolean, default: true, onChange: () => ui.chat?.render() });
   reg("chatText", { name: "CREATURELORE.ChatTextName", hint: "CREATURELORE.ChatTextHint", type: Boolean, default: true });
+  reg("playerChoice", { name: "CREATURELORE.PlayerChoiceName", hint: "CREATURELORE.PlayerChoiceHint", type: Boolean, default: false });
+  reg("checks", { config: false, type: Object, default: {}, onChange: () => rerenderAll() });
+  game.settings.registerMenu(MOD, "checksMenu", { name: "CREATURELORE.ChecksTitle", label: "CREATURELORE.ChecksButton", hint: "CREATURELORE.ChecksHint",
+    icon: "fa-solid fa-dice-d20", type: ChecksConfig, restricted: true });
+  reg("tooltips", { name: "CREATURELORE.TooltipsName", hint: "CREATURELORE.TooltipsHint", type: Boolean, default: true, requiresReload: true });
+  reg("tooltipsSetUp", { config: false, type: Boolean, default: false });
   reg("actionNote", { name: "CREATURELORE.ActionNoteName", hint: "CREATURELORE.ActionNoteHint", type: Boolean, default: true });
   game.keybindings.register(MOD, "open", { name: "CREATURELORE.KeyName", hint: "CREATURELORE.KeyHint", editable: [{ key: "KeyL" }],
     onDown: () => { const t = tokenInFocus(); if (t) LoreWindow.show(t); else ui.notifications.info(loc("TargetFirst")); return true; } });
+});
+
+/** Every open lore window draws itself again (a setting changed). */
+function rerenderAll() { for (const a of foundry.applications.instances.values()) if (a instanceof LoreWindow) a.render(); }
+
+/** Can this user open the creature's sheet? Players without that see its lore instead. */
+const seesSheet = actor => game.user.isGM || actor?.testUserPermission(game.user, "LIMITED");
+/** Is this a creature a player would study (not their own)? */
+const studied = actor => !!actor && S().isCreature(actor) && (game.user.isGM || !actor.isOwner);
+
+/**
+ * A player double-clicks a creature whose sheet they may not open: its lore window opens instead.
+ * (Foundry lets a double-click through only to those who can see the sheet; for the others it now opens the lore.)
+ */
+function patchDoubleClick() {
+  const proto = CONFIG.Token.objectClass?.prototype;
+  if (!proto || proto._creatureLorePatched) return;
+  const canView = proto._canView, onClickLeft2 = proto._onClickLeft2;
+  proto._canView = function (user, event) {
+    if (canView.call(this, user, event)) return true;
+    // (only the double-click asks with an event; Foundry's own blocks first: another layer, a drag, the ruler)
+    if (!event || user !== game.user || !studied(this.actor) || !this.layer.active || this.layer._draggedToken) return false;
+    if (canvas.regions?._placementContext || canvas.controls?.ruler?.active) return false;
+    if (CONFIG.Canvas.rulerClass?.canMeasure && event.type === "pointerdown") return false;
+    return true;
+  };
+  proto._onClickLeft2 = function (event) {
+    if (!seesSheet(this.actor) && studied(this.actor)) { event?.stopPropagation?.(); return LoreWindow.show(this); }
+    return onClickLeft2.call(this, event);
+  };
+  proto._creatureLorePatched = true;
+}
+
+/** The token a sheet is about (its own, or one on the scene, or the actor as it would be placed). */
+function sheetToken(app) {
+  const actor = app.actor ?? app.document;
+  return app.token ?? actor?.token ?? actor?.getActiveTokens?.(true, true)?.[0]
+    ?? { id: `actor-${actor.id}`, name: actor.prototypeToken?.name || actor.name, actor, texture: { src: actor.prototypeToken?.texture?.src || actor.img } };
+}
+
+Hooks.once("setup", () => {
+  patchDoubleClick();
+  if (game.settings.get(MOD, "tooltips")) setupTooltips({ isKnown, studied, loc });
+});
+
+// a creature's sheet (for those who may see it): a header button to its lore
+Hooks.on("getHeaderControlsActorSheetV2", (app, controls) => {
+  const actor = app.actor ?? app.document;
+  if (!studied(actor)) return;
+  controls.unshift({ icon: "fa-solid fa-book-open", label: "CREATURELORE.OpenLore", action: "creatureLore", onClick: () => LoreWindow.show(sheetToken(app)) });
+});
+
+// Darshyne's Automation Suite: "Creature lore" in the right-click menu of a creature's token
+Hooks.on("dnd5e-combat.tokenMenu", (entries, { target }) => {
+  const doc = target?.document ?? target;
+  if (!studied(doc?.actor)) return;
+  entries.push({ icon: "fa-solid fa-book-open", label: loc("OpenLore"), run: () => LoreWindow.show(doc) });
 });
 
 Hooks.once("ready", () => {

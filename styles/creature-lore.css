@@ -38,3 +38,9 @@
 .cl-chat .cl-learned summary { cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .cl-chat .cl-learned summary img { width: 24px; height: 24px; border: none; }
 .cl-chat .cl-learned-text { margin-top: 4px; font-size: 0.95em; }
+/* The check a part asks for: the player's line under its name, the GM's pick. */
+.creature-lore .cl-name small i { margin-right: 3px; }
+.creature-lore select.cl-check { flex: 0 0 auto; width: 11em; height: 24px; font-size: 0.8em; }
+.creature-lore-dialog .cl-fixed-check { font-weight: bold; }
+.creature-lore-checks .window-content { gap: 4px; }
+.creature-lore-checks .form-footer { display: flex; gap: 6px; margin-top: 8px; }

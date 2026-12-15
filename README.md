@@ -18,14 +18,16 @@ Enable **Creature Lore** in your world.
 
 ## What it does
 
-- **Open a creature's lore** with the book button next to it on the combat tracker, or press **L** with a creature targeted (the GM also has a book on the token HUD).
+- **Open a creature's lore** by double-clicking its token, with the book button next to it on the combat tracker, or press **L** with a creature targeted. (Players who may open the creature's sheet find a book button in the sheet's header instead; the GM also has a book on the token HUD. With Darshyne's Automation Suite, the token's right-click menu has **Creature lore** too.)
 - **Names are always shown.** Players see the name of every attack and ability, and every statistic (Defenses, Health, Movement, Resistances...), with a question mark until it is known.
-- **Study one part.** A player clicks **Study** on a hidden part, picks the check (Arcana, History, Nature, Occultism or Religion in DC20; Arcana, History, Nature or Religion in 5e, with the usual one for the creature's type already chosen) and rolls with the game system's own roll window.
+- **Study one part.** A player clicks **Study** on a hidden part and rolls the check that part asks for, with the game system's own roll window. Each hidden part shows its check under its name.
+- **Each kind of part has its own check.** By default in D&D 5e: Hit Points use Medicine; actions, bonus actions and reactions use History; spells use Arcana; everything else uses the knowledge that suits the creature's type (Nature for a beast, Religion for undead...). In DC20: Health uses Medicine, attacks History, spells Arcana, the rest the creature type's knowledge. A check can also be **Highest knowledge check**: the character rolls their best knowledge skill (5e: Arcana, History, Investigation, Nature or Religion; DC20: Arcana, History, Nature, Occultism or Religion). The GM sets these in **Configure Settings → Creature Lore → Set the checks**, and can change the check of one part of one creature in its lore window.
 - **A success reveals it for everyone**, with a chat card saying who learned what and showing what it does. It stays known for every token of that creature, in every later fight.
 - **Chat cards keep the secret.** When a creature uses a feature (or the GM sends it to chat), players see its name and picture, but not its text, until they have learned it. Once learned, the text appears, on old cards too.
 - **DC20's Analyze Creature:** each 5 the check beats the DC by also reveals one more hidden part, statistics first (a setting).
 - **After a failure** a character can't try that part again until the next combat (or never, or at once: a setting). The GM can clear failed attempts.
-- **The GM sees everything** in the same window: an eye on each part shows or hides it, there are Reveal all / Hide all buttons, and the creature's DC can be set by hand.
+- **The GM sees everything** in the same window: an eye on each part shows or hides it, a list picks its check, there are Reveal all / Hide all buttons, and the creature's DC can be set by hand.
+- **Token tooltips follow the lore.** With [Sephral's Token Tooltips](https://github.com/Sephral/sephrals-token-tooltips), a player hovering a creature sees its armor class, speed, senses and hit points only once the party has learned them. Until its hit points are learned they are only described ("Unhurt", "Bloodied"...). The first time the GM loads the world, the tooltips are set to show hit points, armor class and speed to everyone, since the lore now decides who sees them; the GM can change that in the tooltips' own settings.
 
 The DC is 10 in DC20 (as in Analyze Creature) and 10 + CR in D&D 5e, unless you change the formula or set a creature's DC yourself. Players don't see the DC unless you allow it.
 
@@ -39,6 +41,9 @@ The DC is 10 in DC20 (as in Analyze Creature) and 10 + CR in D&D 5e, unless you 
 | Each 5 over the DC teaches more (DC20) | As in Analyze Creature. | On |
 | Show what was learned in chat | The chat card for a successful study, or a part the GM reveals, shows what that part does. | On |
 | Hide unlearned features in chat | Players see only the name and picture of a feature's chat card until they learn it. | On |
+| Set the checks | The check that learns each kind of part (a window). | See above |
+| Players may pick another check | Off: a player makes the check the part asks for. On: it is suggested, but the player may pick any other. | Off |
+| Token tooltips follow the lore | With Sephral's Token Tooltips: creature values in the tooltip show only once learned. | On |
 | Remind players of the action cost | A line in the study window saying what studying costs in combat. | On |
 
 ## Translations
