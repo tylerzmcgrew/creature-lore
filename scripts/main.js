@@ -146,6 +146,48 @@ function myCharacters() {
   return out;
 }
 
+// ---------------------------------------------------------------- what a study costs in combat
+
+/** Darshyne's Automation Suite, which keeps each combatant's actions (D&D 5e), or null. */
+const das = () => (game.system.id === "dnd5e" && game.modules.get("dnd5e-combat")?.active ? game.modules.get("dnd5e-combat").api?.budget ?? null : null);
+
+/** The turn of the combat this character is fighting in ("combat.round.turn"), or null outside combat. */
+function turnKey(character) {
+  const c = game.combat;
+  if (!c?.started || !c.combatants.some(cb => baseActor(cb.actor)?.id === baseActor(character)?.id)) return null;
+  return `${c.id}.${c.round}.${c.turn}`;
+}
+
+/**
+ * What this character's next study costs: "free" or "action". Outside combat it is free; in combat, by the setting:
+ * always free, one free check each turn then an action each, or an action each.
+ */
+function studyCost(character) {
+  const rule = game.settings.get(MOD, "studyCost"), key = turnKey(character);
+  if (!key || rule === "free") return "free";
+  if (rule === "action") return "action";
+  // the free check comes on the character's own turn, once
+  const own = baseActor(game.combat.combatant?.actor)?.id === baseActor(character)?.id;
+  return own && character.getFlag(MOD, "freeStudy") !== key ? "free" : "action";
+}
+
+/** The line in the study window saying what this check costs (nothing outside combat). */
+function costNote(character) {
+  if (!game.settings.get(MOD, "actionNote") || !turnKey(character)) return "";
+  const rule = game.settings.get(MOD, "studyCost"), cost = studyCost(character), dc20 = S().id === "dc20rpg";
+  const text = rule === "free" ? loc("CostFree")
+    : cost === "free" ? loc(dc20 ? "CostFirstDC20" : "CostFirst")
+    : loc(dc20 ? (rule === "action" ? "CostActionDC20" : "CostAgainDC20") : (rule === "action" ? "CostAction" : "CostAgain"));
+  return `<p class="hint cl-cost"><i class="fa-solid ${cost === "free" ? "fa-gift" : "fa-hand"}"></i> ${esc(text)}</p>`;
+}
+
+/** Ask the GM to spend one of the character's actions (Darshyne's suite keeps them on the GM's side). */
+async function spendAction(character) {
+  if (!das()) return;
+  if (game.user.isGM) return das().spend(character, "action");
+  game.socket.emit(SOCKET, { type: "spend", uuid: character.uuid, user: game.user.id });
+}
+
 /** A player studies one hidden part of a creature: pick the character and the check, roll it, and tell the table. */
 async function study(token, key) {
   const creature = token.actor, sys = S();
@@ -164,18 +206,29 @@ async function study(token, key) {
     ${chars.length > 1 ? `<div class="form-group"><label>${esc(loc("Character"))}</label><select name="char">${chars.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>` : ""}
     <div class="form-group"><label>${esc(loc("Check"))}</label>${checkField}</div>
     ${showDC || game.user.isGM ? `<p class="hint">${esc(loc("DCIs", { dc }))}</p>` : ""}
-    ${game.settings.get(MOD, "actionNote") ? `<p class="hint">${esc(loc(sys.id === "dc20rpg" ? "ActionNoteDC20" : "ActionNote"))}</p>` : ""}`;
+    <div class="cl-cost-line">${costNote(chars[0])}</div>`;
   const pick = await foundry.applications.api.DialogV2.wait({
     window: { title: loc("StudyTitle", { creature: token.name }), icon: "fa-solid fa-book-open" }, classes: ["creature-lore-dialog"], content, rejectClose: false,
+    // (with several characters, the cost line follows the one picked)
+    render: (event, dialog) => { const el = dialog.element ?? dialog; el.querySelector?.('select[name="char"]')?.addEventListener("change", ev => {
+      const c = chars.find(x => x.id === ev.target.value); el.querySelector(".cl-cost-line").innerHTML = c ? costNote(c) : ""; }); },
     buttons: [{ action: "roll", label: loc("Roll"), icon: "fa-solid fa-dice-d20", default: true, callback: (e, b) => ({ char: b.form.elements.char?.value, skill: b.form.elements.skill.value }) },
       { action: "cancel", label: loc("Cancel"), icon: "fa-solid fa-xmark", callback: () => null }]
   });
   if (!pick) return;
   const character = chars.find(c => c.id === pick.char) ?? chars[0];
   if (triedAndFailed(creature, key, character)) return ui.notifications.warn(loc("AlreadyTried", { name: character.name, part: entry.name }));
+  // in combat: the free check of this turn, or an action (which Darshyne's suite must still have to give)
+  const cost = studyCost(character), key0 = turnKey(character);
+  if (cost === "action" && das()) {
+    const issues = das().issues(character, "action");
+    if (issues.length) return ui.notifications.warn(loc(issues.includes("notYourTurn") ? "CostNotYourTurn" : "CostNoAction", { name: character.name }));
+  }
   const skillKey = skillFor(pick.skill, creature, character);
   const result = await sys.roll(character, skillKey);
   if (!result) return;
+  if (cost === "free" && key0) await character.setFlag(MOD, "freeStudy", key0);
+  else if (cost === "action") await spendAction(character);
   const success = result.total >= dc;
   // DC20's Analyze Creature: each 5 over the DC teaches one more statistic (the hidden ones first, at random)
   const extra = [];
@@ -373,7 +426,7 @@ Hooks.once("init", () => {
   const reg = (key, data) => game.settings.register(MOD, key, { scope: "world", config: true, ...data });
   reg("dcFormula", { name: "CREATURELORE.DCFormulaName", hint: "CREATURELORE.DCFormulaHint", type: String, default: "" });
   reg("showDC", { name: "CREATURELORE.ShowDCName", hint: "CREATURELORE.ShowDCHint", type: Boolean, default: false });
-  reg("retry", { name: "CREATURELORE.RetryName", hint: "CREATURELORE.RetryHint", type: String, default: "combat",
+  reg("retry", { name: "CREATURELORE.RetryName", hint: "CREATURELORE.RetryHint", type: String, default: "again",
     choices: { again: "CREATURELORE.RetryAgain", combat: "CREATURELORE.RetryCombat", never: "CREATURELORE.RetryNever" } });
   reg("extraPer5", { name: "CREATURELORE.ExtraName", hint: "CREATURELORE.ExtraHint", type: Boolean, default: true });
   reg("hideChat", { name: "CREATURELORE.HideChatName", hint: "CREATURELORE.HideChatHint", type: Boolean, default: true, onChange: () => ui.chat?.render() });
@@ -384,6 +437,8 @@ Hooks.once("init", () => {
     icon: "fa-solid fa-dice-d20", type: ChecksConfig, restricted: true });
   reg("tooltips", { name: "CREATURELORE.TooltipsName", hint: "CREATURELORE.TooltipsHint", type: Boolean, default: true, requiresReload: true });
   reg("tooltipsSetUp", { config: false, type: Boolean, default: false });
+  reg("studyCost", { name: "CREATURELORE.CostName", hint: "CREATURELORE.CostHint", type: String, default: "freeThenAction",
+    choices: { free: "CREATURELORE.CostChoiceFree", freeThenAction: "CREATURELORE.CostChoiceFirst", action: "CREATURELORE.CostChoiceAction" } });
   reg("actionNote", { name: "CREATURELORE.ActionNoteName", hint: "CREATURELORE.ActionNoteHint", type: Boolean, default: true });
   game.keybindings.register(MOD, "open", { name: "CREATURELORE.KeyName", hint: "CREATURELORE.KeyHint", editable: [{ key: "KeyL" }],
     onDown: () => { const t = tokenInFocus(); if (t) LoreWindow.show(t); else ui.notifications.info(loc("TargetFirst")); return true; } });
@@ -448,7 +503,9 @@ Hooks.on("dnd5e-combat.tokenMenu", (entries, { target }) => {
 
 Hooks.once("ready", () => {
   game.socket.on(SOCKET, data => {
-    if (data?.type !== "change" || game.users.activeGM !== game.user) return;
+    if (game.users.activeGM !== game.user) return;
+    if (data?.type === "spend") return fromUuid(data.uuid).then(a => a && das()?.spend(a, "action"));
+    if (data?.type !== "change") return;
     applyChange(data.uuid, data.change, data.user);
   });
   game.modules.get(MOD).api = { show: LoreWindow.show, study, creatureDC, isKnown, reveal: (actor, keys) => requestChange(actor, { reveal: keys }), hide: (actor, keys) => requestChange(actor, { hide: keys }) };

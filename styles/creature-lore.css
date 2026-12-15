@@ -44,3 +44,4 @@
 .creature-lore-dialog .cl-fixed-check { font-weight: bold; }
 .creature-lore-checks .window-content { gap: 4px; }
 .creature-lore-checks .form-footer { display: flex; gap: 6px; margin-top: 8px; }
+.creature-lore-dialog .cl-cost i { margin-right: 3px; }

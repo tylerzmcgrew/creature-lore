@@ -25,7 +25,8 @@ Enable **Creature Lore** in your world.
 - **A success reveals it for everyone**, with a chat card saying who learned what and showing what it does. It stays known for every token of that creature, in every later fight.
 - **Chat cards keep the secret.** When a creature uses a feature (or the GM sends it to chat), players see its name and picture, but not its text, until they have learned it. Once learned, the text appears, on old cards too.
 - **DC20's Analyze Creature:** each 5 the check beats the DC by also reveals one more hidden part, statistics first (a setting).
-- **After a failure** a character can't try that part again until the next combat (or never, or at once: a setting). The GM can clear failed attempts.
+- **After a failure** a character may try again (a setting can make them wait for the next combat, or never try that part again; the GM can clear failed attempts).
+- **In combat, one free check on your turn.** Each character gets one free check on their own turn; each further check costs 1 action (1 AP in DC20). The study window says which it is. With Darshyne's Automation Suite (D&D 5e) the action is spent for you, and a check is refused when no action is left or it isn't that character's turn. Outside combat, studying is free. (A setting can make every check free, or every check cost an action.)
 - **The GM sees everything** in the same window: an eye on each part shows or hides it, a list picks its check, there are Reveal all / Hide all buttons, and the creature's DC can be set by hand.
 - **Token tooltips follow the lore.** With [Sephral's Token Tooltips](https://github.com/Sephral/sephrals-token-tooltips), a player hovering a creature sees its armor class, speed, senses and hit points only once the party has learned them. Until its hit points are learned they are only described ("Unhurt", "Bloodied"...). The first time the GM loads the world, the tooltips are set to show hit points, armor class and speed to everyone, since the lore now decides who sees them; the GM can change that in the tooltips' own settings.
 
@@ -37,14 +38,15 @@ The DC is 10 in DC20 (as in Analyze Creature) and 10 + CR in D&D 5e, unless you 
 | --- | --- | --- |
 | DC formula | How hard a creature is to study, using its data (for example `10 + @details.cr`). Empty uses the system default. | Empty |
 | Players see the DC | Show the DC in the study window and on the chat card. | Off |
-| After a failed check | May try again at once, next combat, or never. | Next combat |
+| After a failed check | May try again, next combat, or never. | May try again |
+| Studying in combat | Always free; one free check on your turn, then 1 action each; or 1 action each. | One free, then 1 action |
 | Each 5 over the DC teaches more (DC20) | As in Analyze Creature. | On |
 | Show what was learned in chat | The chat card for a successful study, or a part the GM reveals, shows what that part does. | On |
 | Hide unlearned features in chat | Players see only the name and picture of a feature's chat card until they learn it. | On |
 | Set the checks | The check that learns each kind of part (a window). | See above |
 | Players may pick another check | Off: a player makes the check the part asks for. On: it is suggested, but the player may pick any other. | Off |
 | Token tooltips follow the lore | With Sephral's Token Tooltips: creature values in the tooltip show only once learned. | On |
-| Remind players of the action cost | A line in the study window saying what studying costs in combat. | On |
+| Show what a study costs | In combat, a line in the study window says whether the check is free or costs an action. | On |
 
 ## Translations
 

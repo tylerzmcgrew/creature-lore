@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- A failed check no longer stops a character from trying that part again (the setting **After a failed check** now starts at "May try again"; the other choices are still there).
+- In combat, each character gets one free check on their own turn, and each further check costs 1 action (1 AP in DC20). With Darshyne's Automation Suite the action is spent for you, and a check is refused without an action left or off that character's turn. Outside combat, studying is free. Setting: **Studying in combat**.
+
 ## 0.4.0
 
 - Each kind of part is learned with its own check: in D&D 5e, Hit Points with Medicine, actions with History, spells with Arcana, the rest with the knowledge that suits the creature's type (DC20 has the same idea). A check can also be the character's highest knowledge check. The GM sets them in the settings (**Set the checks**) and per part in the lore window. Players see each hidden part's check. Setting: **Players may pick another check** (off).
